@@ -17,6 +17,11 @@ module.exports = async function handler(req,res){
     return res.status(400).json({success:false,error:'invalid_lead'});
   }
   if(clip(body.website,200)) return res.status(200).json({success:true}); // honeypot
+  const sistema_atual=clip(body.sistema_atual,120);
+  const pacientes_mes=clip(body.pacientes_mes,30);
+  if(body.evento==='nutrios_pre_lancamento_15_dezembro' && (!sistema_atual || !/^\d+$/.test(pacientes_mes))){
+    return res.status(400).json({success:false,error:'invalid_qualification'});
+  }
   const attrs={};
   for(const k of ['origem','utm_source','utm_medium','utm_campaign','utm_content','utm_term','utm_id','gclid','fbclid','msclkid','ttclid','landing_page','page_url','referrer']){
     attrs[k]=clip(body[k],k.includes('page')||k==='referrer'?1800:250);
@@ -24,12 +29,12 @@ module.exports = async function handler(req,res){
   // Envia dados principais e atribuição em formato JSON comum para captação via webhook.
   // Se o webhook contratado exigir um schema diferente, ajustar o mapeamento aqui.
   const payload={
-    name:nome, phone:telefone, email,
-    nome,telefone,perfil,origem:attrs.origem||'evento-28-novembro',
-    source:attrs.utm_source||attrs.origem||'evento-28-novembro',
+    name:nome, phone:telefone, email, sistema_atual, pacientes_mes,
+    nome,telefone,perfil,origem:attrs.origem||'pre-lancamento-15-dezembro',
+    source:attrs.utm_source||attrs.origem||'pre-lancamento-15-dezembro',
     consentimento:true, submitted_at:new Date().toISOString(),
     ...attrs,
-    metadata:{perfil,evento:'nutrios_28_novembro',...attrs}
+    metadata:{perfil,sistema_atual,pacientes_mes,evento:'nutrios_pre_lancamento_15_dezembro',...attrs}
   };
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),12000);
@@ -57,3 +62,4 @@ module.exports = async function handler(req,res){
     return res.status(502).json({success:false,error:'talkify_unavailable'});
   }finally{clearTimeout(timeout);}
 };
+
